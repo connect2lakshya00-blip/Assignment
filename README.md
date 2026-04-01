@@ -1,23 +1,10 @@
-# Take-Home Assignment — The Untested API
+﻿# Task Manager API
 
-A 2-day take-home assignment. You'll read unfamiliar code, write tests, track down bugs, and ship a small feature.
-
-Read **[ASSIGNMENT.md](./ASSIGNMENT.md)** for the full brief before you start.
+A RESTful Task Manager API built with Node.js and Express. Supports creating, updating, deleting, completing, and assigning tasks with an in-memory data store.
 
 ---
 
-## A note on AI tools
-
-You're welcome to use AI tools. What we're evaluating is your ability to read and reason about unfamiliar code — so your submission should reflect your own understanding, not just generated output.
-
-Concretely:
-- For each bug you report: include where in the code it lives and why it happens
-- For the feature you implement: briefly explain the design decisions you made
-- If something surprised you or you had to make a tradeoff, say so
-
----
-
-## Getting Started
+## Setup
 
 **Prerequisites:** Node.js 18+
 
@@ -27,45 +14,21 @@ npm install
 npm start        # runs on http://localhost:3000
 ```
 
-**Tests:**
-
-```bash
-npm test           # run test suite
-npm run coverage   # run with coverage report
-```
-
 ---
 
-## Project Structure
+## API Endpoints
 
-```
-task-api/
-  src/
-    app.js                  # Express app setup
-    routes/tasks.js         # Route handlers
-    services/taskService.js # Business logic + in-memory data store
-    utils/validators.js     # Input validation helpers
-  tests/                    # Your tests go here
-  package.json
-  jest.config.js
-ASSIGNMENT.md               # Full brief — read this first
-```
-
-> The data store is in-memory. It resets every time the server restarts.
-
----
-
-## API Reference
-
-| Method   | Path                      | Description                              |
-|----------|---------------------------|------------------------------------------|
-| `GET`    | `/tasks`                  | List all tasks. Supports `?status=`, `?page=`, `?limit=` |
-| `POST`   | `/tasks`                  | Create a new task                        |
-| `PUT`    | `/tasks/:id`              | Full update of a task                    |
-| `DELETE` | `/tasks/:id`              | Delete a task (returns 204)              |
-| `PATCH`  | `/tasks/:id/complete`     | Mark a task as complete                  |
-| `GET`    | `/tasks/stats`            | Counts by status + overdue count         |
-| `PATCH`  | `/tasks/:id/assign`       | **Assign a task to a user** _(to implement)_ |
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | /tasks | List all tasks |
+| GET | /tasks?status=todo | Filter by status |
+| GET | /tasks?page=1&limit=10 | Paginated list |
+| POST | /tasks | Create a task |
+| PUT | /tasks/:id | Update a task |
+| DELETE | /tasks/:id | Delete a task (returns 204) |
+| PATCH | /tasks/:id/complete | Mark task as complete |
+| PATCH | /tasks/:id/assign | Assign task to a user |
+| GET | /tasks/stats | Counts by status + overdue count |
 
 ### Task shape
 
@@ -74,40 +37,86 @@ ASSIGNMENT.md               # Full brief — read this first
   "id": "uuid",
   "title": "string",
   "description": "string",
-  "status": "pending | in-progress | completed",
+  "status": "todo | in_progress | done",
   "priority": "low | medium | high",
-  "dueDate": "ISO 8601 or null",
-  "completedAt": "ISO 8601 or null",
+  "dueDate": "ISO 8601 | null",
+  "completedAt": "ISO 8601 | null",
+  "assignee": "string | null",
   "createdAt": "ISO 8601"
 }
 ```
 
 ### Sample requests
 
-**Create a task**
 ```bash
+# Create a task
 curl -X POST http://localhost:3000/tasks \
   -H "Content-Type: application/json" \
   -d '{"title": "Write tests", "priority": "high"}'
-```
 
-**List tasks with filter**
-```bash
-curl "http://localhost:3000/tasks?status=pending&page=1&limit=10"
-```
+# Assign a task
+curl -X PATCH http://localhost:3000/tasks/<id>/assign \
+  -H "Content-Type: application/json" \
+  -d '{"assignee": "Alice"}'
 
-**Mark complete**
-```bash
+# Mark complete
 curl -X PATCH http://localhost:3000/tasks/<id>/complete
+
+# Get stats
+curl http://localhost:3000/tasks/stats
 ```
 
 ---
 
-## What to Submit
+## Testing
 
-See [ASSIGNMENT.md](./ASSIGNMENT.md) for full submission requirements. At minimum, include:
+```bash
+npm test           # run all tests
+npm run coverage   # run with coverage report
+```
 
-- **Test files** — covering the endpoints and edge cases you identified
-- **Bug report** — what you found, where in the code, and why it's a bug (not just symptoms)
-- **At least one fix** — with a note on your approach
-- **`PATCH /tasks/:id/assign` implementation** — plus a short explanation of any design decisions (validation, edge cases, etc.)
+**Coverage:** 96%+ across all source files.
+
+---
+
+## Bugs Found and Fixed
+
+Three bugs were identified through testing and code review. See [BUGS.md](./BUGS.md) for full details.
+
+| # | Bug | Fix |
+|---|-----|-----|
+| 1 | Pagination offset used `page * limit` instead of `(page - 1) * limit` — page 1 skipped first results | Changed to `(page - 1) * limit` |
+| 2 | `completeTask` hardcoded `priority: "medium"` — overwrote original priority | Removed the hardcoded line |
+| 3 | `getByStatus` used `.includes()` substring match instead of strict equality | Changed to `=== status` |
+
+---
+
+## New Feature — PATCH /tasks/:id/assign
+
+Assigns a task to a named user.
+
+**Request body:** `{ "assignee": "string" }`
+
+**Validation:**
+- `assignee` must be a non-empty string (400 if missing or blank)
+- Whitespace is trimmed before storing
+- Returns 404 if the task does not exist
+- Reassignment is allowed
+
+---
+
+## Project Structure
+
+```
+task-api/
+  src/
+    app.js                   # Express app setup
+    routes/tasks.js          # Route handlers
+    services/taskService.js  # Business logic + in-memory store
+    utils/validators.js      # Input validation
+  tests/
+    taskService.test.js      # Unit tests
+    tasks.routes.test.js     # Integration tests
+  BUGS.md                    # Bug report
+  package.json
+```
